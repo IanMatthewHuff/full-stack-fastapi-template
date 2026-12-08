@@ -38,13 +38,38 @@ test.describe("Items management", () => {
     const title = randomItemTitle()
     const description = randomItemDescription()
 
+    await expect(
+      page.getByRole("columnheader", { name: "Created At" }),
+    ).toBeVisible()
     await page.getByRole("button", { name: "Add Item" }).click()
     await page.getByLabel("Title").fill(title)
     await page.getByLabel("Description").fill(description)
+    const itemsResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === "GET" &&
+        response.url().includes("/items"),
+    )
     await page.getByRole("button", { name: "Save" }).click()
 
     await expect(page.getByText("Item created successfully")).toBeVisible()
-    await expect(page.getByText(title)).toBeVisible()
+    const itemsResponse = await itemsResponsePromise
+    const { data: items } = await itemsResponse.json()
+    const createdItem = items.find(
+      (item: { title: string; created_at?: string | null }) =>
+        item.title === title,
+    )
+    const createdAt = createdItem?.created_at
+    expect(createdAt).toBeTruthy()
+    if (!createdAt) {
+      throw new Error("Created item response did not include created_at")
+    }
+
+    const expectedDate = await page.evaluate(
+      (date) => new Date(date).toLocaleDateString(),
+      createdAt,
+    )
+    const itemRow = page.getByRole("row").filter({ hasText: title })
+    await expect(itemRow.getByRole("cell").nth(3)).toHaveText(expectedDate)
   })
 
   test("Create item with only required fields", async ({ page }) => {

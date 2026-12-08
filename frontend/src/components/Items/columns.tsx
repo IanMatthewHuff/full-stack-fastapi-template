@@ -63,6 +63,18 @@ export const columns: ColumnDef<DataTableFeatures, ItemPublic>[] = [
     },
   },
   {
+    accessorKey: "created_at",
+    header: "Created At",
+    cell: ({ row }) => {
+      const createdAt = row.original.created_at
+      return (
+        <span className="text-muted-foreground">
+          {createdAt ? new Date(createdAt).toLocaleDateString() : "N/A"}
+        </span>
+      )
+    },
+  },
+  {
     id: "actions",
     header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => (
