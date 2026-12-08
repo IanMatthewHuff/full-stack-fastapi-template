@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Search } from "lucide-react"
-import { Suspense } from "react"
+import { Suspense, useState } from "react"
 
 import { ItemsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
@@ -9,11 +9,15 @@ import AddItem from "@/components/Items/AddItem"
 import { columns } from "@/components/Items/columns"
 import PendingItems from "@/components/Pending/PendingItems"
 
-function getItemsQueryOptions() {
+function getItemsQueryOptions(pageIndex: number, pageSize: number) {
   return {
     queryFn: async () =>
-      (await ItemsService.readItems({ query: { skip: 0, limit: 100 } })).data,
-    queryKey: ["items"],
+      (
+        await ItemsService.readItems({
+          query: { skip: pageIndex * pageSize, limit: pageSize },
+        })
+      ).data,
+    queryKey: ["items", pageIndex, pageSize],
   }
 }
 
@@ -29,9 +33,12 @@ export const Route = createFileRoute("/_layout/items")({
 })
 
 function ItemsTableContent() {
-  const { data: items } = useSuspenseQuery(getItemsQueryOptions())
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 })
+  const { data: items } = useSuspenseQuery(
+    getItemsQueryOptions(pagination.pageIndex, pagination.pageSize),
+  )
 
-  if (items.data.length === 0) {
+  if (items.count === 0) {
     return (
       <div className="flex flex-col items-center justify-center text-center py-12">
         <div className="rounded-full bg-muted p-4 mb-4">
@@ -43,7 +50,20 @@ function ItemsTableContent() {
     )
   }
 
-  return <DataTable columns={columns} data={items.data} />
+  return (
+    <DataTable
+      columns={columns}
+      data={items.data}
+      pagination={{
+        ...pagination,
+        totalCount: items.count,
+        onPageIndexChange: (pageIndex) =>
+          setPagination((current) => ({ ...current, pageIndex })),
+        onPageSizeChange: (pageSize) =>
+          setPagination({ pageIndex: 0, pageSize }),
+      }}
+    />
+  )
 }
 
 function ItemsTable() {
