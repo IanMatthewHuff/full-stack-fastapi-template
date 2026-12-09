@@ -19,6 +19,47 @@ test("Add Item button is visible", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add Item" })).toBeVisible()
 })
 
+test("Items can be paginated beyond the first 100 records", async ({
+  page,
+}) => {
+  const requests: Array<{ skip: string | null; limit: string | null }> = []
+
+  await page.route(
+    (url) => url.pathname.endsWith("/api/v1/items/"),
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams
+      const skip = Number(query.get("skip"))
+      const limit = Number(query.get("limit"))
+      requests.push({
+        skip: query.get("skip"),
+        limit: query.get("limit"),
+      })
+      const data = Array.from(
+        { length: Math.max(0, Math.min(limit, 105 - skip)) },
+        (_, index) => {
+          const number = skip + index + 1
+          return {
+            id: `item-${number}`,
+            owner_id: "owner-id",
+            title: `Item ${number}`,
+            description: null,
+            created_at: "2025-01-01T00:00:00Z",
+          }
+        },
+      )
+
+      await route.fulfill({ json: { data, count: 105 } })
+    },
+  )
+
+  await page.goto("/items")
+  await expect(page.getByText("Item 1", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Go to last page" }).click()
+
+  await expect(page.getByText("Item 101", { exact: true })).toBeVisible()
+  expect(requests).toContainEqual({ skip: "100", limit: "10" })
+})
+
 test.describe("Items management", () => {
   test.use({ storageState: { cookies: [], origins: [] } })
   let email: string

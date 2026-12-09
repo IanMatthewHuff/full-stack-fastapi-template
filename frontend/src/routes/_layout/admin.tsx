@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { Suspense } from "react"
+import { Suspense, useState } from "react"
 
 import { type UserPublic, UsersService } from "@/client"
 import AddUser from "@/components/Admin/AddUser"
@@ -9,11 +9,15 @@ import { DataTable } from "@/components/Common/DataTable"
 import PendingUsers from "@/components/Pending/PendingUsers"
 import useAuth from "@/hooks/useAuth"
 
-function getUsersQueryOptions() {
+function getUsersQueryOptions(pageIndex: number, pageSize: number) {
   return {
     queryFn: async () =>
-      (await UsersService.readUsers({ query: { skip: 0, limit: 100 } })).data,
-    queryKey: ["users"],
+      (
+        await UsersService.readUsers({
+          query: { skip: pageIndex * pageSize, limit: pageSize },
+        })
+      ).data,
+    queryKey: ["users", pageIndex, pageSize],
   }
 }
 
@@ -37,15 +41,31 @@ export const Route = createFileRoute("/_layout/admin")({
 })
 
 function UsersTableContent() {
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 })
   const { user: currentUser } = useAuth()
-  const { data: users } = useSuspenseQuery(getUsersQueryOptions())
+  const { data: users } = useSuspenseQuery(
+    getUsersQueryOptions(pagination.pageIndex, pagination.pageSize),
+  )
 
   const tableData: UserTableData[] = users.data.map((user: UserPublic) => ({
     ...user,
     isCurrentUser: currentUser?.id === user.id,
   }))
 
-  return <DataTable columns={columns} data={tableData} />
+  return (
+    <DataTable
+      columns={columns}
+      data={tableData}
+      pagination={{
+        ...pagination,
+        totalCount: users.count,
+        onPageIndexChange: (pageIndex) =>
+          setPagination((current) => ({ ...current, pageIndex })),
+        onPageSizeChange: (pageSize) =>
+          setPagination({ pageIndex: 0, pageSize }),
+      }}
+    />
+  )
 }
 
 function UsersTable() {
