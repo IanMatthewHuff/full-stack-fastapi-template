@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
+import { PasswordStrengthIndicator } from "@/components/ui/password-strength-indicator"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
 
 const formSchema = z
@@ -27,7 +28,8 @@ const formSchema = z
     password: z
       .string()
       .min(1, { message: "Password is required" })
-      .min(8, { message: "Password must be at least 8 characters" }),
+      .min(8, { message: "Password must be at least 8 characters" })
+      .max(128, { message: "Password must be at most 128 characters" }),
     confirm_password: z
       .string()
       .min(1, { message: "Password confirmation is required" }),
@@ -142,6 +144,7 @@ function SignUp() {
                       {...field}
                     />
                   </FormControl>
+                  <PasswordStrengthIndicator password={field.value} />
                   <FormMessage />
                 </FormItem>
               )}

@@ -39,6 +39,34 @@ test("Sign Up button is visible", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Sign Up" })).toBeVisible()
 })
 
+test("Password strength indicator reflects password length and complexity", async ({
+  page,
+}) => {
+  await page.goto("/signup")
+  const passwordInput = page.getByTestId("password-input")
+  const strength = page.getByTestId("password-strength")
+
+  await passwordInput.fill("short")
+  await expect(strength).toContainText("Too short")
+
+  await passwordInput.fill("password")
+  await expect(strength).toContainText("Weak")
+
+  await passwordInput.fill("A-strong-password1")
+  await expect(strength).toContainText("Strong")
+
+  await passwordInput.fill("a".repeat(129))
+  await expect(strength).toContainText("Too long")
+
+  await page.getByTestId("full-name-input").fill("Test User")
+  await page.getByTestId("email-input").fill("test@example.com")
+  await page.getByTestId("confirm-password-input").fill("a".repeat(129))
+  await page.getByRole("button", { name: "Sign Up" }).click()
+  await expect(
+    page.getByText("Password must be at most 128 characters"),
+  ).toBeVisible()
+})
+
 test("Log In link is visible", async ({ page }) => {
   await page.goto("/signup")
 
