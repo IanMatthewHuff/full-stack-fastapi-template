@@ -79,6 +79,60 @@ def test_read_items(
     assert len(content["data"]) >= 2
 
 
+def test_read_items_searches_title_and_description_case_insensitively(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    for data in (
+        {"title": "Needle in title", "description": "Unrelated"},
+        {"title": "Unrelated", "description": "A NEEDLE in description"},
+        {"title": "Unrelated", "description": "No match"},
+    ):
+        response = client.post(
+            f"{settings.API_V1_STR}/items/",
+            headers=superuser_token_headers,
+            json=data,
+        )
+        assert response.status_code == 200
+
+    response = client.get(
+        f"{settings.API_V1_STR}/items/",
+        headers=superuser_token_headers,
+        params={"q": "nEeDlE", "limit": 1},
+    )
+    assert response.status_code == 200
+    content = response.json()
+    assert content["count"] == 2
+    assert len(content["data"]) == 1
+
+
+def test_read_items_search_preserves_owner_scoping(
+    client: TestClient,
+    normal_user_token_headers: dict[str, str],
+    superuser_token_headers: dict[str, str],
+) -> None:
+    for headers, title in (
+        (normal_user_token_headers, "OwnerScopeSearch"),
+        (superuser_token_headers, "OwnerScopeSearch"),
+    ):
+        response = client.post(
+            f"{settings.API_V1_STR}/items/",
+            headers=headers,
+            json={"title": title, "description": "Matching item"},
+        )
+        assert response.status_code == 200
+
+    response = client.get(
+        f"{settings.API_V1_STR}/items/",
+        headers=normal_user_token_headers,
+        params={"q": "ownerscopesearch"},
+    )
+    assert response.status_code == 200
+    content = response.json()
+    assert content["count"] == 1
+    assert len(content["data"]) == 1
+    assert content["data"][0]["title"] == "OwnerScopeSearch"
+
+
 def test_update_item(
     client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:
