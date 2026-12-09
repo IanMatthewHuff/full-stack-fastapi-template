@@ -17,6 +17,48 @@ test("Add User button is visible", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add User" })).toBeVisible()
 })
 
+test("Admin users can be paginated beyond the first 100 records", async ({
+  page,
+}) => {
+  const requests: Array<{ skip: string | null; limit: string | null }> = []
+
+  await page.route(
+    (url) => url.pathname.endsWith("/api/v1/users/"),
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams
+      const skip = Number(query.get("skip"))
+      const limit = Number(query.get("limit"))
+      requests.push({
+        skip: query.get("skip"),
+        limit: query.get("limit"),
+      })
+      const data = Array.from(
+        { length: Math.max(0, Math.min(limit, 105 - skip)) },
+        (_, index) => {
+          const number = skip + index + 1
+          return {
+            id: `user-${number}`,
+            email: `user-${number}@example.test`,
+            full_name: `User ${number}`,
+            is_active: true,
+            is_superuser: false,
+            created_at: "2025-01-01T00:00:00Z",
+          }
+        },
+      )
+
+      await route.fulfill({ json: { data, count: 105 } })
+    },
+  )
+
+  await page.goto("/admin")
+  await expect(page.getByText("user-1@example.test")).toBeVisible()
+  await page.getByRole("button", { name: "Go to last page" }).click()
+
+  await expect(page.getByText("user-101@example.test")).toBeVisible()
+  expect(requests).toContainEqual({ skip: "100", limit: "10" })
+})
+
 test.describe("Admin user management", () => {
   test("Create a new user successfully", async ({ page }) => {
     await page.goto("/admin")
