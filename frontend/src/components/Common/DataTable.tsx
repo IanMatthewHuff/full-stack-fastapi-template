@@ -41,17 +41,40 @@ export type DataTableFeatures = typeof dataTableFeatures
 interface DataTableProps<TData extends RowData> {
   columns: ColumnDef<DataTableFeatures, TData>[]
   data: TData[]
+  pagination?: {
+    pageIndex: number
+    pageSize: number
+    totalCount: number
+    onPageIndexChange: (pageIndex: number) => void
+    onPageSizeChange: (pageSize: number) => void
+  }
 }
 
 export function DataTable<TData extends RowData>({
   columns,
   data,
+  pagination,
 }: DataTableProps<TData>) {
   const table = useTable({
     features: dataTableFeatures,
     data,
     columns,
   })
+  const rows = pagination
+    ? table.getCoreRowModel().rows
+    : table.getRowModel().rows
+  const pageIndex = pagination?.pageIndex ?? table.state.pagination.pageIndex
+  const pageSize = pagination?.pageSize ?? table.state.pagination.pageSize
+  const totalCount = pagination?.totalCount ?? data.length
+  const pageCount = pagination
+    ? Math.ceil(totalCount / pageSize)
+    : table.getPageCount()
+  const canGoToPreviousPage = pagination
+    ? pageIndex > 0
+    : table.getCanPreviousPage()
+  const canGoToNextPage = pagination
+    ? pageIndex < pageCount - 1
+    : table.getCanNextPage()
 
   return (
     <div className="flex flex-col gap-4">
@@ -75,8 +98,8 @@ export function DataTable<TData extends RowData>({
           ))}
         </TableHeader>
         <TableBody>
-          {table.getRowModel().rows.length ? (
-            table.getRowModel().rows.map((row) => (
+          {rows.length ? (
+            rows.map((row) => (
               <TableRow key={row.id}>
                 {row.getAllCells().map((cell) => (
                   <TableCell key={cell.id}>
@@ -98,34 +121,35 @@ export function DataTable<TData extends RowData>({
         </TableBody>
       </Table>
 
-      {table.getPageCount() > 1 && (
+      {pageCount > 1 && (
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 border-t bg-muted/20">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="text-sm text-muted-foreground">
               Showing{" "}
-              {table.state.pagination.pageIndex *
-                table.state.pagination.pageSize +
-                1}{" "}
+              {pageIndex * pageSize + 1}{" "}
               to{" "}
               {Math.min(
-                (table.state.pagination.pageIndex + 1) *
-                  table.state.pagination.pageSize,
-                data.length,
+                (pageIndex + 1) * pageSize,
+                totalCount,
               )}{" "}
               of{" "}
-              <span className="font-medium text-foreground">{data.length}</span>{" "}
+              <span className="font-medium text-foreground">{totalCount}</span>{" "}
               entries
             </div>
             <div className="flex items-center gap-x-2">
               <p className="text-sm text-muted-foreground">Rows per page</p>
               <Select
-                value={`${table.state.pagination.pageSize}`}
+                value={`${pageSize}`}
                 onValueChange={(value) => {
-                  table.setPageSize(Number(value))
+                  if (pagination) {
+                    pagination.onPageSizeChange(Number(value))
+                  } else {
+                    table.setPageSize(Number(value))
+                  }
                 }}
               >
                 <SelectTrigger className="h-8 w-[70px]">
-                  <SelectValue placeholder={table.state.pagination.pageSize} />
+                  <SelectValue placeholder={pageSize} />
                 </SelectTrigger>
                 <SelectContent side="top">
                   {[5, 10, 25, 50].map((pageSize) => (
@@ -142,11 +166,11 @@ export function DataTable<TData extends RowData>({
             <div className="flex items-center gap-x-1 text-sm text-muted-foreground">
               <span>Page</span>
               <span className="font-medium text-foreground">
-                {table.state.pagination.pageIndex + 1}
+                {pageIndex + 1}
               </span>
               <span>of</span>
               <span className="font-medium text-foreground">
-                {table.getPageCount()}
+                {pageCount}
               </span>
             </div>
 
@@ -155,8 +179,14 @@ export function DataTable<TData extends RowData>({
                 variant="outline"
                 size="sm"
                 className="h-8 w-8 p-0"
-                onClick={() => table.setPageIndex(0)}
-                disabled={!table.getCanPreviousPage()}
+                onClick={() => {
+                  if (pagination) {
+                    pagination.onPageIndexChange(0)
+                  } else {
+                    table.setPageIndex(0)
+                  }
+                }}
+                disabled={!canGoToPreviousPage}
               >
                 <span className="sr-only">Go to first page</span>
                 <ChevronsLeft className="h-4 w-4" />
@@ -165,8 +195,14 @@ export function DataTable<TData extends RowData>({
                 variant="outline"
                 size="sm"
                 className="h-8 w-8 p-0"
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
+                onClick={() => {
+                  if (pagination) {
+                    pagination.onPageIndexChange(pageIndex - 1)
+                  } else {
+                    table.previousPage()
+                  }
+                }}
+                disabled={!canGoToPreviousPage}
               >
                 <span className="sr-only">Go to previous page</span>
                 <ChevronLeft className="h-4 w-4" />
@@ -175,8 +211,14 @@ export function DataTable<TData extends RowData>({
                 variant="outline"
                 size="sm"
                 className="h-8 w-8 p-0"
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
+                onClick={() => {
+                  if (pagination) {
+                    pagination.onPageIndexChange(pageIndex + 1)
+                  } else {
+                    table.nextPage()
+                  }
+                }}
+                disabled={!canGoToNextPage}
               >
                 <span className="sr-only">Go to next page</span>
                 <ChevronRight className="h-4 w-4" />
@@ -185,8 +227,14 @@ export function DataTable<TData extends RowData>({
                 variant="outline"
                 size="sm"
                 className="h-8 w-8 p-0"
-                onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-                disabled={!table.getCanNextPage()}
+                onClick={() => {
+                  if (pagination) {
+                    pagination.onPageIndexChange(pageCount - 1)
+                  } else {
+                    table.setPageIndex(pageCount - 1)
+                  }
+                }}
+                disabled={!canGoToNextPage}
               >
                 <span className="sr-only">Go to last page</span>
                 <ChevronsRight className="h-4 w-4" />
