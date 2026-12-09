@@ -90,7 +90,6 @@ const ChangePassword = () => {
                     {...field}
                   />
                 </FormControl>
-                <PasswordStrengthIndicator password={field.value} />
                 <FormMessage />
               </FormItem>
             )}
@@ -110,6 +109,7 @@ const ChangePassword = () => {
                     {...field}
                   />
                 </FormControl>
+                <PasswordStrengthIndicator password={field.value} />
                 <FormMessage />
               </FormItem>
             )}
