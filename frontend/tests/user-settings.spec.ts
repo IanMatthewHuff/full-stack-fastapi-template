@@ -179,6 +179,14 @@ test.describe("Change password validation", () => {
     ).toBeVisible()
   })
 
+  test("New password strength indicator is shown", async ({ page }) => {
+    await page.getByTestId("new-password-input").fill("weak")
+
+    await expect(page.getByTestId("password-strength")).toContainText(
+      "Too short",
+    )
+  })
+
   test("New password and confirmation password do not match", async ({
     page,
   }) => {
