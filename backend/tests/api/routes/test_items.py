@@ -65,6 +65,77 @@ def test_read_item_not_enough_permissions(
     assert content["detail"] == "Not enough permissions"
 
 
+def test_duplicate_item(
+    client: TestClient, normal_user_token_headers: dict[str, str]
+) -> None:
+    original_response = client.post(
+        f"{settings.API_V1_STR}/items/",
+        headers=normal_user_token_headers,
+        json={"title": "Original title", "description": "Original description"},
+    )
+    assert original_response.status_code == 200
+    original = original_response.json()
+
+    response = client.post(
+        f"{settings.API_V1_STR}/items/{original['id']}/duplicate",
+        headers=normal_user_token_headers,
+    )
+
+    assert response.status_code == 200
+    duplicate = response.json()
+    assert duplicate["id"] != original["id"]
+    assert duplicate["title"] == "Original title (copy)"
+    assert duplicate["description"] == original["description"]
+    assert duplicate["owner_id"] == original["owner_id"]
+
+
+def test_duplicate_item_truncates_title_to_max_length(
+    client: TestClient, normal_user_token_headers: dict[str, str]
+) -> None:
+    title = "a" * 255
+    original_response = client.post(
+        f"{settings.API_V1_STR}/items/",
+        headers=normal_user_token_headers,
+        json={"title": title},
+    )
+    assert original_response.status_code == 200
+    original = original_response.json()
+
+    response = client.post(
+        f"{settings.API_V1_STR}/items/{original['id']}/duplicate",
+        headers=normal_user_token_headers,
+    )
+
+    assert response.status_code == 200
+    duplicate_title = response.json()["title"]
+    assert len(duplicate_title) == 255
+    assert duplicate_title.endswith(" (copy)")
+    assert duplicate_title.startswith("a" * (255 - len(" (copy)")))
+
+
+def test_duplicate_item_not_found(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    response = client.post(
+        f"{settings.API_V1_STR}/items/{uuid.uuid4()}/duplicate",
+        headers=superuser_token_headers,
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Item not found"
+
+
+def test_duplicate_item_not_enough_permissions(
+    client: TestClient, normal_user_token_headers: dict[str, str], db: Session
+) -> None:
+    item = create_random_item(db)
+    response = client.post(
+        f"{settings.API_V1_STR}/items/{item.id}/duplicate",
+        headers=normal_user_token_headers,
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Not enough permissions"
+
+
 def test_read_items(
     client: TestClient, superuser_token_headers: dict[str, str], db: Session
 ) -> None:
