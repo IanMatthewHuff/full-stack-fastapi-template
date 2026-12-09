@@ -72,6 +72,28 @@ def create_item(
     return item
 
 
+@router.post("/{id}/duplicate", response_model=ItemPublic)
+def duplicate_item(
+    *, session: SessionDep, current_user: CurrentUser, id: uuid.UUID
+) -> Any:
+    """
+    Duplicate an item.
+    """
+    item = session.get(Item, id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+    if not current_user.is_superuser and (item.owner_id != current_user.id):
+        raise HTTPException(status_code=403, detail="Not enough permissions")
+
+    copy_suffix = " (copy)"
+    title = f"{item.title[: 255 - len(copy_suffix)]}{copy_suffix}"
+    item_copy = Item(title=title, description=item.description, owner_id=item.owner_id)
+    session.add(item_copy)
+    session.commit()
+    session.refresh(item_copy)
+    return item_copy
+
+
 @router.put("/{id}", response_model=ItemPublic)
 def update_item(
     *,
