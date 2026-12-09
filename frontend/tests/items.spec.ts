@@ -58,6 +58,43 @@ test.describe("Items management", () => {
     await expect(page.getByText(title)).toBeVisible()
   })
 
+  test("Search items by title and description", async ({ page }) => {
+    const firstTitle = randomItemTitle()
+    const secondTitle = randomItemTitle()
+    const secondDescription = randomItemDescription()
+
+    await page.getByRole("button", { name: "Add Item" }).click()
+    await page.getByLabel("Title").fill(firstTitle)
+    await page.getByRole("button", { name: "Save" }).click()
+    await expect(page.getByText("Item created successfully")).toBeVisible()
+
+    await page.getByRole("button", { name: "Add Item" }).click()
+    await page.getByLabel("Title").fill(secondTitle)
+    await page.getByLabel("Description").fill(secondDescription)
+    await page.getByRole("button", { name: "Save" }).click()
+    await expect(page.getByText("Item created successfully")).toBeVisible()
+
+    const search = page.getByRole("searchbox", { name: "Search items" })
+    await search.fill(firstTitle)
+    await expect(
+      page.getByRole("row").filter({ hasText: firstTitle }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole("row").filter({ hasText: secondTitle }),
+    ).not.toBeVisible()
+
+    await search.fill(secondDescription)
+    await expect(
+      page.getByRole("row").filter({ hasText: secondTitle }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole("row").filter({ hasText: firstTitle }),
+    ).not.toBeVisible()
+
+    await search.fill("no matching item")
+    await expect(page.getByText("No items match your search")).toBeVisible()
+  })
+
   test("Cancel item creation", async ({ page }) => {
     await page.getByRole("button", { name: "Add Item" }).click()
     await page.getByLabel("Title").fill("Test Item")
