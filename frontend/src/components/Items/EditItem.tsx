@@ -56,6 +56,7 @@ const EditItem = ({ item, onSuccess }: EditItemProps) => {
       description: item.description ?? undefined,
     },
   })
+  const { isDirty } = form.formState
 
   const mutation = useMutation({
     mutationFn: (data: FormData) =>
@@ -75,8 +76,19 @@ const EditItem = ({ item, onSuccess }: EditItemProps) => {
     mutation.mutate(data)
   }
 
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      if (mutation.isPending) return
+      if (isDirty && !window.confirm("Discard unsaved changes?")) {
+        return
+      }
+      form.reset()
+    }
+    setIsOpen(open)
+  }
+
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DropdownMenuItem
         onSelect={(e) => e.preventDefault()}
         onClick={() => setIsOpen(true)}
