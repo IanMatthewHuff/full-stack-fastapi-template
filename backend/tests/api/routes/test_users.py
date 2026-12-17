@@ -1,6 +1,7 @@
 import uuid
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -196,6 +197,58 @@ def test_retrieve_users(
     assert "count" in all_users
     for item in all_users["data"]:
         assert "email" in item
+
+
+@pytest.mark.parametrize(
+    ("filters", "expected_labels"),
+    [
+        ({}, {"staff", "member", "inactive"}),
+        ({"is_active": True}, {"staff", "member"}),
+        ({"is_active": False}, {"inactive"}),
+        ({"is_superuser": True}, {"staff"}),
+        ({"is_superuser": False}, {"member", "inactive"}),
+        ({"is_active": True, "is_superuser": False}, {"member"}),
+    ],
+)
+def test_retrieve_users_with_filters(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    db: Session,
+    filters: dict[str, bool],
+    expected_labels: set[str],
+) -> None:
+    email_fragment = random_lower_string()
+    emails = {}
+    for label, is_active, is_superuser in (
+        ("staff", True, True),
+        ("member", True, False),
+        ("inactive", False, False),
+        ("unrelated", True, False),
+    ):
+        email = (
+            random_email()
+            if label == "unrelated"
+            else f"{label}-{email_fragment}@example.com"
+        )
+        user_in = UserCreate(
+            email=email,
+            password=random_lower_string(),
+            is_active=is_active,
+            is_superuser=is_superuser,
+        )
+        crud.create_user(session=db, user_create=user_in)
+        emails[label] = email
+
+    r = client.get(
+        f"{settings.API_V1_STR}/users/",
+        headers=superuser_token_headers,
+        params={"email": email_fragment.upper(), **filters},
+    )
+
+    assert r.status_code == 200
+    assert {user["email"] for user in r.json()["data"]} == {
+        emails[label] for label in expected_labels
+    }
 
 
 def test_update_user_me(
