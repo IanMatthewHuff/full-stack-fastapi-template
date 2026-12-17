@@ -1,3 +1,4 @@
+from datetime import datetime
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -32,6 +33,48 @@ def test_get_access_token_incorrect_password(client: TestClient) -> None:
     }
     r = client.post(f"{settings.API_V1_STR}/login/access-token", data=login_data)
     assert r.status_code == 400
+
+
+def test_login_updates_last_login_timestamp(client: TestClient, db: Session) -> None:
+    email = random_email()
+    password = random_lower_string()
+    user = create_user(
+        session=db, user_create=UserCreate(email=email, password=password)
+    )
+    assert user.last_login_at is None
+
+    r = client.post(
+        f"{settings.API_V1_STR}/login/access-token",
+        data={"username": email, "password": password},
+    )
+    assert r.status_code == 200
+    db.refresh(user)
+    assert user.last_login_at is not None
+
+    r = client.post(
+        f"{settings.API_V1_STR}/login/test-token",
+        headers={"Authorization": f"Bearer {r.json()['access_token']}"},
+    )
+    assert r.status_code == 200
+    assert datetime.fromisoformat(r.json()["last_login_at"]) == user.last_login_at
+
+
+def test_failed_login_preserves_last_login_timestamp(
+    client: TestClient, db: Session
+) -> None:
+    email = random_email()
+    password = random_lower_string()
+    user = create_user(
+        session=db, user_create=UserCreate(email=email, password=password)
+    )
+
+    r = client.post(
+        f"{settings.API_V1_STR}/login/access-token",
+        data={"username": email, "password": "incorrect"},
+    )
+    assert r.status_code == 400
+    db.refresh(user)
+    assert user.last_login_at is None
 
 
 def test_use_access_token(
