@@ -34,16 +34,35 @@ router = APIRouter(prefix="/users", tags=["users"])
     dependencies=[Depends(get_current_active_superuser)],
     response_model=UsersPublic,
 )
-def read_users(session: SessionDep, skip: int = 0, limit: int = 100) -> Any:
+def read_users(
+    session: SessionDep,
+    skip: int = 0,
+    limit: int = 100,
+    is_active: bool | None = None,
+    is_superuser: bool | None = None,
+    email: str | None = None,
+) -> Any:
     """
-    Retrieve users.
+    Retrieve users, optionally filtering by active status, superuser status,
+    or an email substring.
     """
 
+    statement = select(User)
     count_statement = select(func.count()).select_from(User)
+    if is_active is not None:
+        active_filter = col(User.is_active) == is_active
+        statement = statement.where(active_filter)
+        count_statement = count_statement.where(active_filter)
+    if is_superuser is not None:
+        superuser_filter = col(User.is_superuser) == is_superuser
+        statement = statement.where(superuser_filter)
+        count_statement = count_statement.where(superuser_filter)
     count = session.exec(count_statement).one()
 
+    if email:
+        statement = statement.where(col(User.email).ilike(f"%{email}%"))
     statement = (
-        select(User).order_by(col(User.created_at).desc()).offset(skip).limit(limit)
+        statement.order_by(col(User.created_at).desc()).offset(skip).limit(limit)
     )
     users = session.exec(statement).all()
 
