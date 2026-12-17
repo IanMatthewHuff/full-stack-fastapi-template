@@ -13,6 +13,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react"
+import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -36,6 +37,24 @@ const dataTableFeatures = tableFeatures({
   paginatedRowModel: createPaginatedRowModel(),
 })
 
+const pageSizeStorageKey = "data-table-page-size"
+const defaultPageSize = 10
+const pageSizes = [5, 10, 25, 50]
+
+function readPageSize() {
+  try {
+    const storedPageSize = Number(
+      window.localStorage.getItem(pageSizeStorageKey),
+    )
+    if (Number.isSafeInteger(storedPageSize) && storedPageSize > 0) {
+      return storedPageSize
+    }
+  } catch (error) {
+    console.warn("Could not read the table page size", error)
+  }
+  return defaultPageSize
+}
+
 export type DataTableFeatures = typeof dataTableFeatures
 
 interface DataTableProps<TData extends RowData> {
@@ -47,11 +66,26 @@ export function DataTable<TData extends RowData>({
   columns,
   data,
 }: DataTableProps<TData>) {
+  const [initialPageSize] = useState(readPageSize)
   const table = useTable({
     features: dataTableFeatures,
     data,
     columns,
+    initialState: { pagination: { pageIndex: 0, pageSize: initialPageSize } },
   })
+  const showPagination =
+    data.length > 0 &&
+    (table.getPageCount() > 1 ||
+      table.state.pagination.pageSize !== defaultPageSize)
+
+  function changePageSize(value: string) {
+    table.setPageSize(Number(value))
+    try {
+      window.localStorage.setItem(pageSizeStorageKey, value)
+    } catch (error) {
+      console.warn("Could not save the table page size", error)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -98,7 +132,7 @@ export function DataTable<TData extends RowData>({
         </TableBody>
       </Table>
 
-      {table.getPageCount() > 1 && (
+      {showPagination && (
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 border-t bg-muted/20">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="text-sm text-muted-foreground">
@@ -120,15 +154,13 @@ export function DataTable<TData extends RowData>({
               <p className="text-sm text-muted-foreground">Rows per page</p>
               <Select
                 value={`${table.state.pagination.pageSize}`}
-                onValueChange={(value) => {
-                  table.setPageSize(Number(value))
-                }}
+                onValueChange={changePageSize}
               >
                 <SelectTrigger className="h-8 w-[70px]">
                   <SelectValue placeholder={table.state.pagination.pageSize} />
                 </SelectTrigger>
                 <SelectContent side="top">
-                  {[5, 10, 25, 50].map((pageSize) => (
+                  {pageSizes.map((pageSize) => (
                     <SelectItem key={pageSize} value={`${pageSize}`}>
                       {pageSize}
                     </SelectItem>
