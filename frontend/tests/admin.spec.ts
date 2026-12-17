@@ -96,6 +96,32 @@ test.describe("Admin user management", () => {
     await expect(page.getByText(updatedName)).toBeVisible()
   })
 
+  test("Pressing Escape prompts before discarding user edits", async ({
+    page,
+  }) => {
+    const email = randomEmail()
+    await createUser({ email, password: randomPassword() })
+    await page.goto("/admin")
+
+    const userRow = page.getByRole("row").filter({ hasText: email })
+    await userRow.getByRole("button").click()
+    await page.getByRole("menuitem", { name: "Edit User" }).click()
+
+    const editDialog = page.getByRole("dialog", { name: "Edit User" })
+    await editDialog.getByLabel("Full Name").fill("Unsaved name")
+
+    const [message] = await Promise.all([
+      page.waitForEvent("dialog").then(async (prompt) => {
+        await prompt.accept()
+        return prompt.message()
+      }),
+      page.keyboard.press("Escape"),
+    ])
+    expect(message).toBe("Discard unsaved changes?")
+    await expect(editDialog).not.toBeVisible()
+    await expect(userRow).not.toContainText("Unsaved name")
+  })
+
   test("Delete a user successfully", async ({ page }) => {
     await page.goto("/admin")
 

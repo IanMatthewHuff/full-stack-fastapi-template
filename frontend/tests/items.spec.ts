@@ -100,6 +100,36 @@ test.describe("Items management", () => {
       await expect(page.getByText(updatedTitle)).toBeVisible()
     })
 
+    test("Canceling an item edit can keep or discard the draft", async ({
+      page,
+    }) => {
+      const itemRow = page.getByRole("row").filter({ hasText: itemTitle })
+      await itemRow.getByRole("button").last().click()
+      await page.getByRole("menuitem", { name: "Edit Item" }).click()
+
+      const editDialog = page.getByRole("dialog", { name: "Edit Item" })
+      const title = editDialog.getByLabel("Title")
+      const cancel = editDialog.getByRole("button", { name: "Cancel" })
+      await title.fill("Unsaved item title")
+
+      const [message] = await Promise.all([
+        page.waitForEvent("dialog").then(async (prompt) => {
+          await prompt.dismiss()
+          return prompt.message()
+        }),
+        cancel.click(),
+      ])
+      expect(message).toBe("Discard unsaved changes?")
+      await expect(title).toHaveValue("Unsaved item title")
+
+      await Promise.all([
+        page.waitForEvent("dialog").then((prompt) => prompt.accept()),
+        cancel.click(),
+      ])
+      await expect(editDialog).not.toBeVisible()
+      await expect(itemRow).toBeVisible()
+    })
+
     test("Delete an item successfully", async ({ page }) => {
       const itemRow = page.getByRole("row").filter({ hasText: itemTitle })
       await itemRow.getByRole("button").last().click()

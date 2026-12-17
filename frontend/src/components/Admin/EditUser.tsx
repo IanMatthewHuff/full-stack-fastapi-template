@@ -68,10 +68,13 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
     defaultValues: {
       email: user.email,
       full_name: user.full_name ?? undefined,
+      password: "",
+      confirm_password: "",
       is_superuser: user.is_superuser,
       is_active: user.is_active,
     },
   })
+  const { isDirty } = form.formState
 
   const mutation = useMutation({
     mutationFn: (data: FormData) =>
@@ -96,8 +99,19 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
     mutation.mutate(submitData)
   }
 
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      if (mutation.isPending) return
+      if (isDirty && !window.confirm("Discard unsaved changes?")) {
+        return
+      }
+      form.reset()
+    }
+    setIsOpen(open)
+  }
+
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DropdownMenuItem
         onSelect={(e) => e.preventDefault()}
         onClick={() => setIsOpen(true)}
