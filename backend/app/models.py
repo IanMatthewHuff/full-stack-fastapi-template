@@ -52,6 +52,7 @@ class User(UserBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     hashed_password: str
     created_at: datetime | None = Field(default_factory=get_datetime_utc)
+    last_login_at: datetime | None = None
     items: list[Item] = Relationship(back_populates="owner", cascade_delete=True)
 
 
@@ -59,6 +60,7 @@ class User(UserBase, table=True):
 class UserPublic(UserBase):
     id: uuid.UUID
     created_at: datetime | None = None
+    last_login_at: datetime | None = None
 
 
 class UsersPublic(SQLModel):

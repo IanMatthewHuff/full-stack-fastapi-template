@@ -240,6 +240,10 @@ export type UserPublic = {
      * Created At
      */
     created_at?: string | null;
+    /**
+     * Last Login At
+     */
+    last_login_at?: string | null;
 };
 
 /**
