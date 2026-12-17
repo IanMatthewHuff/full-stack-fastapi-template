@@ -162,3 +162,57 @@ def test_delete_item_not_enough_permissions(
     assert response.status_code == 403
     content = response.json()
     assert content["detail"] == "Not enough permissions"
+
+
+def test_delete_items_as_owner(
+    client: TestClient, normal_user_token_headers: dict[str, str], db: Session
+) -> None:
+    owned_item_ids = []
+    for title in ("First item", "Second item"):
+        response = client.post(
+            f"{settings.API_V1_STR}/items/",
+            headers=normal_user_token_headers,
+            json={"title": title},
+        )
+        assert response.status_code == 200
+        owned_item_ids.append(response.json()["id"])
+    other_item = create_random_item(db)
+
+    response = client.request(
+        "DELETE",
+        f"{settings.API_V1_STR}/items/",
+        headers=normal_user_token_headers,
+        json=[*owned_item_ids, str(other_item.id), str(uuid.uuid4())],
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"deleted_count": 2, "skipped_count": 2}
+    for item_id in owned_item_ids:
+        response = client.get(
+            f"{settings.API_V1_STR}/items/{item_id}",
+            headers=normal_user_token_headers,
+        )
+        assert response.status_code == 404
+    db.refresh(other_item)
+
+
+def test_delete_items_as_superuser(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    item_ids = [str(create_random_item(db).id) for _ in range(2)]
+
+    response = client.request(
+        "DELETE",
+        f"{settings.API_V1_STR}/items/",
+        headers=superuser_token_headers,
+        json=item_ids,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"deleted_count": 2, "skipped_count": 0}
+    for item_id in item_ids:
+        response = client.get(
+            f"{settings.API_V1_STR}/items/{item_id}",
+            headers=superuser_token_headers,
+        )
+        assert response.status_code == 404

@@ -1,11 +1,19 @@
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException
-from sqlmodel import col, func, select
+from fastapi import APIRouter, Body, HTTPException
+from sqlmodel import col, delete, func, select
 
 from app.api.deps import CurrentUser, SessionDep
-from app.models import Item, ItemCreate, ItemPublic, ItemsPublic, ItemUpdate, Message
+from app.models import (
+    Item,
+    ItemCreate,
+    ItemPublic,
+    ItemsDeleteResult,
+    ItemsPublic,
+    ItemUpdate,
+    Message,
+)
 
 router = APIRouter(prefix="/items", tags=["items"])
 
@@ -94,6 +102,23 @@ def update_item(
     session.commit()
     session.refresh(item)
     return item
+
+
+@router.delete("/")
+def delete_items(
+    session: SessionDep,
+    current_user: CurrentUser,
+    item_ids: Annotated[list[uuid.UUID], Body(max_length=100)],
+) -> ItemsDeleteResult:
+    """Delete eligible items, skipping missing items and items the caller cannot delete."""
+    statement = delete(Item).where(col(Item.id).in_(item_ids))
+    if not current_user.is_superuser:
+        statement = statement.where(col(Item.owner_id) == current_user.id)
+    deleted_ids = session.exec(statement.returning(col(Item.id))).scalars().all()
+    session.commit()
+    return ItemsDeleteResult(
+        deleted_count=len(deleted_ids), skipped_count=len(item_ids) - len(deleted_ids)
+    )
 
 
 @router.delete("/{id}")
