@@ -31,6 +31,10 @@ Run backend commands from `./backend/` with `uv run`. Make sure your editor uses
 
 Modify or add SQLModel models for data and SQL tables in `./backend/app/models.py`, API endpoints in `./backend/app/api/`, CRUD (Create, Read, Update, Delete) utils in `./backend/app/crud.py`.
 
+### Bulk Item Deletion
+
+Send a JSON array of up to 100 item UUIDs to `DELETE /api/v1/items/` with an access token. Regular users can delete only their own items; superusers can delete any item. The response includes `deleted_count` and `skipped_count`. Missing items and items the caller cannot delete are skipped without distinguishing between them.
+
 ## VS Code
 
 There are already configurations in place to run the backend through the VS Code debugger, so that you can use breakpoints, pause and explore variables, etc.

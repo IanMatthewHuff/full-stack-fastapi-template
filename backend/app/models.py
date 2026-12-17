@@ -105,6 +105,11 @@ class ItemsPublic(SQLModel):
     count: int
 
 
+class ItemsDeleteResult(SQLModel):
+    deleted_count: int
+    skipped_count: int
+
+
 # Generic message
 class Message(SQLModel):
     message: str
